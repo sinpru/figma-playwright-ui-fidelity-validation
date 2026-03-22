@@ -4,6 +4,16 @@ export class DiffEngine {
 	compare(figma: FigmaNode, web: WebNode): DiffResult[] {
 		const results: DiffResult[] = [];
 
+		if (!figma.absoluteBoundingBox) {
+			console.warn(`Figma node ${figma.id} is missing absoluteBoundingBox. Type: ${figma.type}`);
+			return results;
+		}
+
+		if (!web.boundingBox) {
+			console.warn(`Web node ${web.tagName} is missing boundingBox.`);
+			return results;
+		}
+
 		// Compare dimensions
 		if (
 			Math.abs(figma.absoluteBoundingBox.width - web.boundingBox.width) >

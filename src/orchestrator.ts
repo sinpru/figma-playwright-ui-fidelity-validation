@@ -37,6 +37,8 @@ export class Orchestrator {
 			throw new Error(`Figma node ${config.figmaNodeId} not found`);
 		}
 
+		console.log(`Fetched Figma Node: "${figmaNode.name}" (Type: ${figmaNode.type})`);
+
 		// 2. Extract Runtime Data
 		await page.goto(config.webUrl);
 		const webNode = await this.crawler.extractData(
