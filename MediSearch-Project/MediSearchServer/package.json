@@ -1,0 +1,13 @@
+{
+  "name": "medisearch-server",
+  "version": "1.0.0",
+  "description": "ASP.NET Core 8 host for MediSearch Angular app. Run 'dotnet run' to start, not npm.",
+  "private": true,
+  "scripts": {
+    "start": "dotnet run",
+    "build": "dotnet build"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

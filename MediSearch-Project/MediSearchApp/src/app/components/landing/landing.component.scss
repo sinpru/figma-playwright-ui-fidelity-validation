@@ -1,0 +1,413 @@
+$blue: #1a6fc4;
+$blue-dark: #1558a0;
+$text-dark: #0d1f3c;
+$text-mid: #374151;
+$text-muted: #6b7e96;
+$border: #dce4ee;
+$bg-page: #f0f5fb;
+$bg-card: #ffffff;
+
+* { box-sizing: border-box; }
+
+.app-shell {
+  min-height: 100vh;
+  background: $bg-page;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  color: $text-dark;
+}
+
+/* ---- Navbar ---- */
+.navbar {
+  background: $bg-card;
+  border-bottom: 1.5px solid $border;
+  padding: 0 32px;
+  height: 62px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  box-shadow: 0 2px 8px rgba(26,111,196,0.07);
+
+  .nav-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    svg { width: 34px; height: 34px; }
+    span {
+      font-size: 1.2rem;
+      font-weight: 700;
+      color: $text-dark;
+      letter-spacing: -0.3px;
+    }
+  }
+}
+
+.btn-logout {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  background: transparent;
+  border: 1.5px solid $border;
+  border-radius: 8px;
+  color: $text-mid;
+  font-size: 0.88rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+  svg { width: 16px; height: 16px; }
+
+  &:hover {
+    border-color: #e53e3e;
+    color: #e53e3e;
+    background: #fff5f5;
+  }
+}
+
+/* ---- Main ---- */
+.main-content {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 36px 20px 60px;
+  animation: fadeIn 0.35s ease both;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.page-header {
+  margin-bottom: 28px;
+  h2 {
+    margin: 0 0 5px;
+    font-size: 1.6rem;
+    font-weight: 700;
+    color: $text-dark;
+    letter-spacing: -0.4px;
+  }
+  p {
+    margin: 0;
+    color: $text-muted;
+    font-size: 0.92rem;
+  }
+}
+
+/* ---- Search ---- */
+.search-wrap { margin-bottom: 24px; }
+
+.search-box {
+  display: flex;
+  align-items: center;
+  background: $bg-card;
+  border: 1.5px solid $border;
+  border-radius: 10px;
+  padding: 0 12px 0 14px;
+  transition: border-color 0.2s, box-shadow 0.2s;
+  gap: 8px;
+
+  &:focus-within, &.active {
+    border-color: $blue;
+    box-shadow: 0 0 0 3px rgba(26,111,196,0.1);
+  }
+
+  .search-icon {
+    width: 18px;
+    height: 18px;
+    color: $text-muted;
+    flex-shrink: 0;
+  }
+
+  .search-input {
+    flex: 1;
+    border: none;
+    outline: none;
+    font-size: 0.97rem;
+    color: $text-dark;
+    padding: 13px 0;
+    background: transparent;
+    min-width: 0;
+    &::placeholder { color: #a8b8cc; }
+  }
+
+  .clear-btn {
+    background: none;
+    border: none;
+    cursor: pointer;
+    color: $text-muted;
+    padding: 4px;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    transition: color 0.15s;
+    svg { width: 15px; height: 15px; }
+    &:hover { color: #e53e3e; }
+  }
+
+  .search-btn {
+    background: $blue;
+    color: white;
+    border: none;
+    border-radius: 7px;
+    padding: 8px 18px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s;
+    white-space: nowrap;
+    &:hover { background: $blue-dark; }
+  }
+}
+
+.results-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+
+  .badge {
+    background: #e8f2fd;
+    color: $blue;
+    border-radius: 20px;
+    padding: 4px 12px;
+    font-size: 0.82rem;
+    font-weight: 600;
+  }
+}
+
+.link-btn {
+  background: none;
+  border: none;
+  color: $blue;
+  font-size: 0.85rem;
+  cursor: pointer;
+  padding: 0;
+  text-decoration: underline;
+  &:hover { color: $blue-dark; }
+}
+
+/* ---- Medicine List ---- */
+.medicine-list-wrap {
+  background: $bg-card;
+  border: 1.5px solid $border;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 2px 12px rgba(26,111,196,0.06);
+}
+
+.list-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 20px;
+  border-bottom: 1.5px solid $border;
+  background: #f7fafd;
+
+  .list-title {
+    font-size: 0.82rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: $text-muted;
+  }
+
+  .page-info {
+    font-size: 0.82rem;
+    color: $text-muted;
+  }
+}
+
+.medicine-item {
+  border-bottom: 1px solid #edf2f8;
+  cursor: pointer;
+  transition: background 0.15s;
+
+  &:last-child { border-bottom: none; }
+
+  &:hover { background: #f7fafd; }
+
+  &.selected {
+    background: #f0f6fe;
+    border-left: 3px solid $blue;
+  }
+
+  .item-main {
+    display: flex;
+    align-items: center;
+    padding: 16px 20px;
+    gap: 16px;
+  }
+
+  .item-left {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .med-name {
+    font-size: 0.97rem;
+    font-weight: 600;
+    color: $text-dark;
+    white-space: nowrap;
+  }
+
+  .med-category {
+    font-size: 0.77rem;
+    font-weight: 600;
+    color: $blue;
+    background: #e3eefc;
+    border-radius: 20px;
+    padding: 3px 9px;
+    white-space: nowrap;
+  }
+
+  .item-right {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+    flex-shrink: 0;
+
+    .dosage-label {
+      font-size: 0.72rem;
+      color: $text-muted;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      font-weight: 600;
+    }
+
+    .dosage-value {
+      font-size: 0.84rem;
+      color: $text-mid;
+      font-weight: 500;
+      text-align: right;
+      max-width: 200px;
+    }
+  }
+
+  .chevron {
+    width: 16px;
+    height: 16px;
+    color: $text-muted;
+    flex-shrink: 0;
+    transition: transform 0.2s;
+    &.open { transform: rotate(180deg); }
+  }
+
+  .item-detail {
+    padding: 0 20px 18px;
+    border-top: 1px dashed #dce4ee;
+    margin-top: 0;
+    animation: expandIn 0.2s ease both;
+  }
+
+  .detail-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr auto;
+    gap: 16px;
+    padding-top: 14px;
+  }
+
+  .detail-block {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+
+    .detail-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: $text-muted;
+    }
+
+    .detail-value {
+      font-size: 0.9rem;
+      color: $text-mid;
+      line-height: 1.4;
+
+      &.cat-tag {
+        display: inline-block;
+        background: #e3eefc;
+        color: $blue;
+        border-radius: 20px;
+        padding: 3px 12px;
+        font-weight: 600;
+        font-size: 0.82rem;
+      }
+    }
+  }
+}
+
+@keyframes expandIn {
+  from { opacity: 0; transform: translateY(-4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ---- No Results ---- */
+.no-results {
+  padding: 48px 20px;
+  text-align: center;
+  svg { width: 52px; height: 52px; margin-bottom: 12px; }
+  p { color: $text-muted; margin: 0 0 12px; font-size: 0.95rem; }
+}
+
+/* ---- Pagination ---- */
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 28px;
+  flex-wrap: wrap;
+}
+
+.pg-btn, .pg-num {
+  border: 1.5px solid $border;
+  background: $bg-card;
+  border-radius: 7px;
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: $text-mid;
+  transition: all 0.15s;
+  svg { width: 14px; height: 14px; }
+
+  &:hover:not(:disabled) {
+    border-color: $blue;
+    color: $blue;
+    background: #e8f2fd;
+  }
+
+  &:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  &.active {
+    background: $blue;
+    border-color: $blue;
+    color: white;
+    font-weight: 700;
+  }
+}
+
+.pg-ellipsis {
+  color: $text-muted;
+  font-size: 0.9rem;
+  padding: 0 4px;
+  line-height: 36px;
+}
+
+@media (max-width: 640px) {
+  .item-right { display: none; }
+  .detail-grid { grid-template-columns: 1fr; }
+  .navbar { padding: 0 16px; }
+  .main-content { padding: 24px 12px 48px; }
+}

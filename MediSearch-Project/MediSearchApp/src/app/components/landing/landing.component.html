@@ -1,0 +1,133 @@
+<div class="app-shell">
+
+  <!-- Top Nav -->
+  <header class="navbar">
+    <div class="nav-brand">
+      <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect width="40" height="40" rx="8" fill="#1a6fc4"/>
+        <path d="M20 10v20M10 20h20" stroke="white" stroke-width="4" stroke-linecap="round"/>
+      </svg>
+      <span>MediSearch</span>
+    </div>
+    <button class="btn-logout" (click)="logout()">
+      <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M3 4.5A1.5 1.5 0 014.5 3h6A1.5 1.5 0 0112 4.5v2a.75.75 0 01-1.5 0v-2h-6v11h6v-2a.75.75 0 011.5 0v2A1.5 1.5 0 0110.5 17h-6A1.5 1.5 0 013 15.5v-11z" clip-rule="evenodd"/><path fill-rule="evenodd" d="M16.78 9.47l-2-2a.75.75 0 00-1.06 1.06l.72.72H8.25a.75.75 0 000 1.5h6.19l-.72.72a.75.75 0 101.06 1.06l2-2a.75.75 0 000-1.06z" clip-rule="evenodd"/></svg>
+      Logout
+    </button>
+  </header>
+
+  <!-- Main Content -->
+  <main class="main-content">
+    <div class="page-header">
+      <h2>Medicine Directory</h2>
+      <p>Search or browse the full medicine catalogue</p>
+    </div>
+
+    <!-- Search Bar -->
+    <div class="search-wrap">
+      <div class="search-box" [class.active]="searchQuery">
+        <svg class="search-icon" viewBox="0 0 20 20" fill="currentColor">
+          <path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 100 11 5.5 5.5 0 000-11zM2 9a7 7 0 1112.452 4.391l3.328 3.329a.75.75 0 11-1.06 1.06l-3.329-3.328A7 7 0 012 9z" clip-rule="evenodd"/>
+        </svg>
+        <input
+          type="text"
+          [(ngModel)]="searchQuery"
+          placeholder="Search by name, category, or description…"
+          (keydown.enter)="onSearch()"
+          class="search-input"
+        />
+        <button *ngIf="searchQuery" class="clear-btn" (click)="clearSearch()" title="Clear search">
+          <svg viewBox="0 0 16 16" fill="currentColor"><path d="M4.646 4.646a.5.5 0 01.708 0L8 7.293l2.646-2.647a.5.5 0 01.708.708L8.707 8l2.647 2.646a.5.5 0 01-.708.708L8 8.707l-2.646 2.647a.5.5 0 01-.708-.708L7.293 8 4.646 5.354a.5.5 0 010-.708z"/></svg>
+        </button>
+        <button class="search-btn" (click)="onSearch()">Search</button>
+      </div>
+
+      <div class="results-info" *ngIf="searchMode">
+        <span class="badge">{{ filteredMedicines.length }} result{{ filteredMedicines.length !== 1 ? 's' : '' }} for "{{ searchQuery }}"</span>
+        <button class="link-btn" (click)="clearSearch()">Clear</button>
+      </div>
+    </div>
+
+    <!-- Medicine List -->
+    <div class="medicine-list-wrap">
+      <div class="list-header">
+        <span class="list-title">Medicines</span>
+        <span class="page-info">Page {{ currentPage }} of {{ totalPages }}</span>
+      </div>
+
+      <div class="medicine-list" *ngIf="pagedMedicines.length > 0; else noResults">
+        <div
+          class="medicine-item"
+          *ngFor="let med of pagedMedicines"
+          [class.selected]="selectedMedicine?.id === med.id"
+          (click)="selectMedicine(med)"
+        >
+          <div class="item-main">
+            <div class="item-left">
+              <span class="med-name">{{ med.name }}</span>
+              <span class="med-category">{{ med.category }}</span>
+            </div>
+            <div class="item-right">
+              <span class="dosage-label">Dosage</span>
+              <span class="dosage-value">{{ med.dosage }}</span>
+            </div>
+            <svg class="chevron" [class.open]="selectedMedicine?.id === med.id"
+              viewBox="0 0 16 16" fill="currentColor">
+              <path fill-rule="evenodd" d="M4.22 6.22a.75.75 0 011.06 0L8 8.94l2.72-2.72a.75.75 0 111.06 1.06l-3.25 3.25a.75.75 0 01-1.06 0L4.22 7.28a.75.75 0 010-1.06z" clip-rule="evenodd"/>
+            </svg>
+          </div>
+
+          <!-- Expanded Detail -->
+          <div class="item-detail" *ngIf="selectedMedicine?.id === med.id">
+            <div class="detail-grid">
+              <div class="detail-block">
+                <span class="detail-label">Description</span>
+                <span class="detail-value">{{ med.description }}</span>
+              </div>
+              <div class="detail-block">
+                <span class="detail-label">Standard Dosage</span>
+                <span class="detail-value">{{ med.dosage }}</span>
+              </div>
+              <div class="detail-block">
+                <span class="detail-label">Category</span>
+                <span class="detail-value cat-tag">{{ med.category }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <ng-template #noResults>
+        <div class="no-results">
+          <svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="20" stroke="#cdd8e8" stroke-width="2"/><path d="M16 24h16M24 16v16" stroke="#cdd8e8" stroke-width="2" stroke-linecap="round"/></svg>
+          <p>No medicines found for <strong>"{{ searchQuery }}"</strong></p>
+          <button class="link-btn" (click)="clearSearch()">Show all medicines</button>
+        </div>
+      </ng-template>
+    </div>
+
+    <!-- Pagination -->
+    <div class="pagination" *ngIf="totalPages > 1">
+      <button class="pg-btn" [disabled]="currentPage === 1" (click)="goToPage(currentPage - 1)">
+        <svg viewBox="0 0 16 16" fill="currentColor"><path fill-rule="evenodd" d="M11.78 9.78a.75.75 0 01-1.06 0L8 7.06 5.28 9.78a.75.75 0 01-1.06-1.06l3.25-3.25a.75.75 0 011.06 0l3.25 3.25a.75.75 0 010 1.06z" clip-rule="evenodd" transform="rotate(90 8 8)"/></svg>
+      </button>
+
+      <button class="pg-num" *ngIf="showFirstEllipsis || pages[0] > 1" (click)="goToPage(1)" [class.active]="currentPage === 1">1</button>
+      <span class="pg-ellipsis" *ngIf="showFirstEllipsis">…</span>
+
+      <button
+        class="pg-num"
+        *ngFor="let p of pages"
+        [class.active]="p === currentPage"
+        (click)="goToPage(p)"
+      >{{ p }}</button>
+
+      <span class="pg-ellipsis" *ngIf="showLastEllipsis">…</span>
+      <button class="pg-num" *ngIf="showLastEllipsis || pages[pages.length-1] < totalPages" (click)="goToPage(totalPages)" [class.active]="currentPage === totalPages">{{ totalPages }}</button>
+
+      <button class="pg-btn" [disabled]="currentPage === totalPages" (click)="goToPage(currentPage + 1)">
+        <svg viewBox="0 0 16 16" fill="currentColor"><path fill-rule="evenodd" d="M4.22 6.22a.75.75 0 011.06 0L8 8.94l2.72-2.72a.75.75 0 111.06 1.06l-3.25 3.25a.75.75 0 01-1.06 0L4.22 7.28a.75.75 0 010-1.06z" clip-rule="evenodd" transform="rotate(90 8 8)"/></svg>
+      </button>
+    </div>
+
+  </main>
+</div>

@@ -1,0 +1,21 @@
+{
+  "name": "medisearch",
+  "version": "1.0.0",
+  "description": "MediSearch - Medicine Reference Portal. Angular 17 + ASP.NET Core 8 sample app.",
+  "private": true,
+  "scripts": {
+    "install": "cd MediSearchApp && npm install",
+    "postinstall": "echo All dependencies installed. Run 'npm run dev' to start Angular dev server.",
+    "build": "cd MediSearchApp && npx ng build --configuration=production",
+    "deploy": "mkdir -p MediSearchServer/wwwroot && cp -R MediSearchApp/dist/medi-search-app/browser/* MediSearchServer/wwwroot/",
+    "build:full": "npm run build && npm run deploy",
+    "start:angular": "cd MediSearchApp && npx ng serve --port 4200",
+    "start:server": "cd MediSearchServer && dotnet run",
+    "dev": "cd MediSearchApp && npx ng serve --port 4200"
+  },
+  "keywords": ["medisearch", "angular", "aspnetcore", "medicine", "sample"],
+  "engines": {
+    "node": ">=18.0.0",
+    "npm": ">=9.0.0"
+  }
+}
