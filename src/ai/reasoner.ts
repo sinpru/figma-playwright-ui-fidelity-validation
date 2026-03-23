@@ -21,26 +21,77 @@ export class AIReasoner {
 			return this.simpleAnalysis(request.diffs);
 		}
 
-		const prompt = `
-You are a Senior UI/UX Engineer and Playwright expert. 
-You are analyzing a fidelity mismatch between a Figma design and a web implementation.
+		const DIFF_TO_STYLE_KEYS: Record<string, string[]> = {
+			height: ['height', 'padding', 'lineHeight', 'fontSize'],
+			width: ['width', 'padding', 'margin'],
+			x: ['margin', 'padding'],
+			y: ['margin', 'padding', 'lineHeight'],
+			color: ['color', 'backgroundColor'],
+		};
 
-FIGMA NODE DATA:
-${JSON.stringify(request.figmaNode, null, 2)}
+		const computedStyle = request.webNode.computedStyle as Record<
+			string,
+			string
+		>;
 
-WEB ELEMENT DATA:
-${JSON.stringify(request.webNode, null, 2)}
+		const relevantStyle = request.diffs.reduce(
+			(acc, diff) => {
+				const keys = DIFF_TO_STYLE_KEYS[diff.property] ?? [];
+				keys.forEach((key) => {
+					if (computedStyle[key]) acc[key] = computedStyle[key];
+				});
+				return acc;
+			},
+			{} as Record<string, string>,
+		);
 
-DETECTED DIFFS:
+		const strippedFigma = {
+			id: request.figmaNode.id,
+			name: request.figmaNode.name,
+			type: request.figmaNode.type,
+			absoluteBoundingBox: request.figmaNode.absoluteBoundingBox,
+			style: request.figmaNode.style ?? null,
+		};
+
+		const strippedWeb = {
+			tagName: request.webNode.tagName,
+			testId: request.webNode.testId ?? null,
+			boundingBox: request.webNode.boundingBox,
+			relevantComputedStyle: relevantStyle,
+			childrenBoundingBoxes:
+				request.webNode.children?.map((child: any) => ({
+					tagName: child.tagName,
+					height: child.boundingBox.height,
+					width: child.boundingBox.width,
+				})) ?? [],
+		};
+
+		const prompt = `You are a Senior UI/UX Engineer reviewing an automated Figma-to-web fidelity check.
+
+CONTEXT (already handled — do NOT re-explain these):
+- Coordinates have already been normalized: Figma canvas-space coords are subtracted from the parent frame origin, so position values are already frame-relative.
+- A scale factor has already been applied to account for viewport vs Figma frame width differences.
+- The diffs below reflect REAL implementation gaps, not coordinate system artifacts.
+
+FIGMA NODE:
+${JSON.stringify(strippedFigma, null, 2)}
+
+WEB ELEMENT:
+${JSON.stringify(strippedWeb, null, 2)}
+
+DETECTED DIFFS (already scaled and normalized):
 ${JSON.stringify(request.diffs, null, 2)}
 
-TASK:
-1. Explain WHY these mismatches might be happening (e.g., "The Figma node is a text element but the selector is a container", "Padding mismatch", etc.).
-2. Provide a specific fix (CSS code or code change).
-3. Be concise.
-
-Return your response in a clear, professional tone.
-`;
+YOUR TASK:
+1. For each diff, identify the root cause by referencing the actual relevantComputedStyle values above.
+2. If a hardcoded value is the cause (e.g. height: 62px), say so explicitly.
+3. Provide a COMPLETE CSS fix that:
+   - Removes the hardcoded value
+   - Replaces it with the correct approach (e.g. padding-driven height, auto height)
+   - Shows the exact before/after CSS block
+   - For padding calculation, use the ACTUAL content height from childrenBoundingBoxes above,
+     NOT an estimate from font size. Formula: (figmaHeight - tallestChildHeight) / 2
+4. Be concise. No generic advice. No mentions of coordinate systems or Playwright viewport config.`;
 
 		try {
 			const response = await axios.post(

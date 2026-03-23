@@ -21,10 +21,6 @@ test.describe('MediSearch UI Fidelity', () => {
 		const result = await orchestrator.run(page, config);
 
 		// 3. Evaluation
-		if (result.status === 'FAIL') {
-			console.log('AI Analysis:', result.analysis);
-		}
-
 		expect(result.status).toBe('PASS');
 	});
 
@@ -47,10 +43,6 @@ test.describe('MediSearch UI Fidelity', () => {
 
 		// 3. Run validation
 		const result = await orchestrator.run(page, config);
-
-		if (result.status === 'FAIL') {
-			console.log('AI Analysis:', result.analysis);
-		}
 
 		expect(result.status).toBe('PASS');
 	});
