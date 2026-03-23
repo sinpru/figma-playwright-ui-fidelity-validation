@@ -3,15 +3,9 @@ import { FigmaExtractor } from './figma/extractor';
 import { WebCrawler } from './web/crawler';
 import { DiffEngine } from './diff/engine';
 import { AIReasoner } from './ai/reasoner';
+import { OrchestratorConfig } from './types';
 import * as fs from 'fs';
 import * as path from 'path';
-
-export interface OrchestratorConfig {
-	figmaFileKey: string;
-	figmaNodeId: string;
-	webUrl: string;
-	webSelector: string;
-}
 
 export class Orchestrator {
 	private figma: FigmaExtractor;
@@ -39,7 +33,35 @@ export class Orchestrator {
 			throw new Error(`Figma node ${config.figmaNodeId} not found`);
 		}
 
-		console.log(`Fetched Figma Node: "${figmaNode.name}" (Type: ${figmaNode.type})`);
+		console.log(
+			`Fetched Figma Node: "${figmaNode.name}" (Type: ${figmaNode.type})`,
+		);
+
+		// Fetch Parent Frame for Scaling & Normalization
+		const parentFrame = await this.figma.getParentFrame(
+			config.figmaFileKey,
+			config.figmaNodeId,
+		);
+
+		const TARGET_VIEWPORT_WIDTH = 1440;
+		await page.setViewportSize({
+			width: TARGET_VIEWPORT_WIDTH,
+			height: 1024,
+		});
+
+		const viewport = page.viewportSize();
+		const webViewportWidth = viewport
+			? viewport.width
+			: TARGET_VIEWPORT_WIDTH;
+		const figmaWidth =
+			parentFrame?.absoluteBoundingBox.width ?? webViewportWidth;
+
+		// If we set the viewport to match Figma, scaleFactor will be 1.0
+		const scaleFactor = webViewportWidth / figmaWidth;
+
+		console.log(
+			`Scaling Factor Detected: ${scaleFactor.toFixed(2)}x (Web: ${webViewportWidth}px / Figma: ${figmaWidth}px)`,
+		);
 
 		// 2. Extract Runtime Data
 		await page.goto(config.webUrl);
@@ -49,13 +71,18 @@ export class Orchestrator {
 		);
 
 		// 3. Perform Deterministic Diff
-		const diffs = this.diffEngine.compare(figmaNode, webNode);
+		const diffs = this.diffEngine.compare(figmaNode, webNode, {
+			scaleFactor,
+			parentFrame: parentFrame || undefined,
+			webViewportWidth,
+			checks: config.checks,
+		});
 
 		if (diffs.length === 0) {
 			console.log(
 				'Fidelity Check PASSED: Design and implementation match.',
 			);
-			return { status: 'PASS', diffs: [] };
+			return { status: 'PASS', diffs: [], scaleFactor };
 		}
 
 		// 4. AI Reasoning (if diffs exist)
@@ -70,12 +97,20 @@ export class Orchestrator {
 		});
 
 		// 5. Generate Readable Report
-		this.generateReport(config, figmaNode, webNode, diffs, analysis);
+		this.generateReport(
+			config,
+			figmaNode,
+			webNode,
+			diffs,
+			analysis,
+			scaleFactor,
+		);
 
 		return {
 			status: 'FAIL',
 			diffs,
 			analysis,
+			scaleFactor,
 		};
 	}
 
@@ -85,6 +120,7 @@ export class Orchestrator {
 		web: any,
 		diffs: any[],
 		analysis: string,
+		scaleFactor: number,
 	) {
 		const reportDir = path.join(process.cwd(), 'fidelity-reports');
 		if (!fs.existsSync(reportDir)) {
@@ -101,7 +137,7 @@ export class Orchestrator {
 		const diffTable = diffs
 			.map(
 				(d) =>
-					`| **${d.property}** | ${d.figmaValue} | ${d.webValue} | ❌ FAIL |`,
+					`| **${d.property}** | ${typeof d.figmaValue === 'number' ? d.figmaValue.toFixed(2) : d.figmaValue} | ${typeof d.webValue === 'number' ? d.webValue.toFixed(2) : d.webValue} | ❌ FAIL |`,
 			)
 			.join('\n');
 
@@ -109,10 +145,11 @@ export class Orchestrator {
 # UI Fidelity Report
 **Target URL:** ${config.webUrl}
 **Figma Node:** ${figma.name} (${figma.id})
+**Scale Factor:** ${scaleFactor.toFixed(2)}x
 **Timestamp:** ${new Date().toLocaleString()}
 
 ## 📊 Dimension Mismatches
-| Property | Figma (Design) | Web (Actual) | Status |
+| Property | Figma (Scaled) | Web (Actual) | Status |
 | :--- | :--- | :--- | :--- |
 ${diffTable}
 

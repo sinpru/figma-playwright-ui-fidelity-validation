@@ -17,7 +17,7 @@ export interface FigmaNode {
 	name: string;
 	type: string;
 	absoluteBoundingBox: Box;
-	fills: any[]; // Simplified for now
+	fills: any[];
 	style?: {
 		fontFamily?: string;
 		fontWeight?: number;
@@ -57,4 +57,32 @@ export interface DiffResult {
 	figmaValue: any;
 	webValue: any;
 	severity: 'Low' | 'Medium' | 'High';
+}
+
+export interface DiffContext {
+	scaleFactor: number;
+	parentFrame?: FigmaNode | null | undefined;
+	webViewportWidth?: number;
+	checks?: OrchestratorConfig['checks'];
+}
+
+export interface AIAnalysisRequest {
+	figmaNode: any;
+	webNode: any;
+	diffs: DiffResult[];
+	figmaScreenshot?: string;
+	webScreenshot?: string;
+}
+
+export interface OrchestratorConfig {
+	figmaFileKey: string;
+	figmaNodeId: string;
+	webUrl: string;
+	webSelector: string;
+	checks?: {
+		width?: boolean;
+		height?: boolean;
+		x?: boolean;
+		y?: boolean;
+	};
 }
