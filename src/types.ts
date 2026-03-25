@@ -76,7 +76,8 @@ export interface AIAnalysisRequest {
 
 export interface OrchestratorConfig {
 	figmaFileKey: string;
-	figmaNodeId: string;
+	figmaNodeId?: string;
+	figmaNodeName?: string;
 	webUrl: string;
 	webSelector: string;
 	checks?: {

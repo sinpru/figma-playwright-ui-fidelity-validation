@@ -374,3 +374,4 @@ test-results/
 test-results/.last-run.json
 .figma-cache/
 fidelity-reports/
+.angular/

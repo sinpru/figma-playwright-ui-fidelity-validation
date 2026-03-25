@@ -23,6 +23,27 @@ export class Orchestrator {
 	async run(page: Page, config: OrchestratorConfig) {
 		console.log(`Starting fidelity check for ${config.webUrl}...`);
 
+		// ── Resolve node name → ID if figmaNodeName is provided ──────────────
+		if (config.figmaNodeName && !config.figmaNodeId) {
+			console.log(`Looking up Figma node by name: "${config.figmaNodeName}"...`);
+			const found = await this.figma.findNodeByName(
+				config.figmaFileKey,
+				config.figmaNodeName,
+			);
+			if (!found) {
+				throw new Error(
+					`No Figma node found with name "${config.figmaNodeName}". ` +
+					`Run "npx ts-node src/figma/find-node.ts" to browse available components.`,
+				);
+			}
+			console.log(`Resolved "${config.figmaNodeName}" → node ID: ${found.id}`);
+			config.figmaNodeId = found.id;
+		}
+
+		if (!config.figmaNodeId) {
+			throw new Error('Either figmaNodeId or figmaNodeName must be provided.');
+		}
+
 		// 1. Fetch Design Data
 		const figmaNodes = await this.figma.getFileNodes(config.figmaFileKey, [
 			config.figmaNodeId,
@@ -33,9 +54,7 @@ export class Orchestrator {
 			throw new Error(`Figma node ${config.figmaNodeId} not found`);
 		}
 
-		console.log(
-			`Fetched Figma Node: "${figmaNode.name}" (Type: ${figmaNode.type})`,
-		);
+		console.log(`Fetched Figma Node: "${figmaNode.name}" (Type: ${figmaNode.type})`);
 
 		// Fetch Parent Frame for Scaling & Normalization
 		const parentFrame = await this.figma.getParentFrame(
@@ -43,20 +62,12 @@ export class Orchestrator {
 			config.figmaNodeId,
 		);
 
-		const TARGET_VIEWPORT_WIDTH = 1440;
-		await page.setViewportSize({
-			width: TARGET_VIEWPORT_WIDTH,
-			height: 1024,
-		});
+		const TARGET_VIEWPORT_WIDTH = 1681;
+		await page.setViewportSize({ width: TARGET_VIEWPORT_WIDTH, height: 1024 });
 
 		const viewport = page.viewportSize();
-		const webViewportWidth = viewport
-			? viewport.width
-			: TARGET_VIEWPORT_WIDTH;
-		const figmaWidth =
-			parentFrame?.absoluteBoundingBox.width ?? webViewportWidth;
-
-		// If we set the viewport to match Figma, scaleFactor will be 1.0
+		const webViewportWidth = viewport ? viewport.width : TARGET_VIEWPORT_WIDTH;
+		const figmaWidth = parentFrame?.absoluteBoundingBox.width ?? webViewportWidth;
 		const scaleFactor = webViewportWidth / figmaWidth;
 
 		console.log(
@@ -65,10 +76,7 @@ export class Orchestrator {
 
 		// 2. Extract Runtime Data
 		await page.goto(config.webUrl);
-		const webNode = await this.crawler.extractData(
-			page,
-			config.webSelector,
-		);
+		const webNode = await this.crawler.extractData(page, config.webSelector);
 
 		// 3. Perform Deterministic Diff
 		const diffs = this.diffEngine.compare(figmaNode, webNode, {
@@ -79,44 +87,19 @@ export class Orchestrator {
 		});
 
 		if (diffs.length === 0) {
-			this.generateReport(
-				config,
-				figmaNode,
-				webNode,
-				[],
-				'',
-				scaleFactor,
-			);
+			this.generateReport(config, figmaNode, webNode, [], '', scaleFactor);
 			return { status: 'PASS', diffs: [], scaleFactor };
 		}
 
 		// 4. AI Reasoning (if diffs exist)
-		console.warn(
-			`Detected ${diffs.length} mismatches. Invoking AI Reasoning...`,
-		);
+		console.warn(`Detected ${diffs.length} mismatches. Invoking AI Reasoning...`);
 
-		const analysis = await this.ai.analyzeMismatches({
-			figmaNode,
-			webNode,
-			diffs,
-		});
+		const analysis = await this.ai.analyzeMismatches({ figmaNode, webNode, diffs });
 
 		// 5. Generate Readable Report
-		this.generateReport(
-			config,
-			figmaNode,
-			webNode,
-			diffs,
-			analysis,
-			scaleFactor,
-		);
+		this.generateReport(config, figmaNode, webNode, diffs, analysis, scaleFactor);
 
-		return {
-			status: 'FAIL',
-			diffs,
-			analysis,
-			scaleFactor,
-		};
+		return { status: 'FAIL', diffs, analysis, scaleFactor };
 	}
 
 	private generateReport(
@@ -139,6 +122,7 @@ export class Orchestrator {
 			reportDir,
 			`report_${safeNodeName}_${safeSelector}_${timestamp}.md`,
 		);
+
 		const diffTable =
 			diffs.length > 0
 				? diffs
@@ -151,10 +135,7 @@ export class Orchestrator {
 
 		const aiSection =
 			diffs.length > 0
-				? `
-## 🤖 AI Analysis & Recommendations
-${analysis}
-		`
+				? `\n## 🤖 AI Analysis & Recommendations\n${analysis}\n`
 				: '';
 
 		const reportContent = `

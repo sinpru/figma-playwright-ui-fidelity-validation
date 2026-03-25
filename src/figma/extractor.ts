@@ -9,7 +9,6 @@ dotenv.config();
 const FIGMA_API_URL = 'https://api.figma.com/v1';
 const CACHE_DIR = path.join(process.cwd(), '.figma-cache');
 
-// Static Mocks for the specific MediSearch project nodes
 const STATIC_MOCKS: Record<string, any> = {
 	'3:5': {
 		id: '3:5',
@@ -33,9 +32,7 @@ export class FigmaExtractor {
 	constructor() {
 		this.apiKey = process.env.FIGMA_ACCESS_TOKEN || '';
 		if (!this.apiKey) {
-			throw new Error(
-				'FIGMA_ACCESS_TOKEN is not set in environment variables',
-			);
+			throw new Error('FIGMA_ACCESS_TOKEN is not set in environment variables');
 		}
 		if (!fs.existsSync(CACHE_DIR)) {
 			fs.mkdirSync(CACHE_DIR, { recursive: true });
@@ -47,27 +44,121 @@ export class FigmaExtractor {
 		return path.join(CACHE_DIR, `${fileKey}_${safeNodeId}.json`);
 	}
 
-	async getFileNodes(
+	private getFileCachePath(fileKey: string): string {
+		return path.join(CACHE_DIR, `${fileKey}_full.json`);
+	}
+
+	// ─── NAME-BASED LOOKUP ───────────────────────────────────────────────────
+
+	async findNodeByName(
 		fileKey: string,
-		nodeIds: string[],
+		name: string,
+		options: { caseSensitive?: boolean; partialMatch?: boolean } = {},
+	): Promise<FigmaNode | null> {
+		const { caseSensitive = false, partialMatch = false } = options;
+
+		const file = await this.fetchFullFile(fileKey);
+		if (!file) return null;
+
+		const normalize = (s: string) => caseSensitive ? s : s.toLowerCase();
+		const needle = normalize(name);
+
+		const search = (node: any): FigmaNode | null => {
+			const haystack = normalize(node.name ?? '');
+			const matched = partialMatch
+				? haystack.includes(needle)
+				: haystack === needle;
+
+			if (matched) return node as FigmaNode;
+
+			if (node.children) {
+				for (const child of node.children) {
+					const found = search(child);
+					if (found) return found;
+				}
+			}
+			return null;
+		};
+
+		return search(file);
+	}
+
+	async findAllNodesByName(
+		fileKey: string,
+		name: string,
+		options: { caseSensitive?: boolean; partialMatch?: boolean } = {},
 	): Promise<FigmaNode[]> {
+		const { caseSensitive = false, partialMatch = false } = options;
+
+		const file = await this.fetchFullFile(fileKey);
+		if (!file) return [];
+
+		const normalize = (s: string) => caseSensitive ? s : s.toLowerCase();
+		const needle = normalize(name);
+		const results: FigmaNode[] = [];
+
+		const search = (node: any): void => {
+			const haystack = normalize(node.name ?? '');
+			const matched = partialMatch
+				? haystack.includes(needle)
+				: haystack === needle;
+
+			if (matched) results.push(node as FigmaNode);
+
+			if (node.children) {
+				node.children.forEach(search);
+			}
+		};
+
+		search(file);
+		return results;
+	}
+
+	// ─── FULL FILE FETCH (cached) ────────────────────────────────────────────
+
+	async fetchFullFile(fileKey: string): Promise<any | null> {
+		const cachePath = this.getFileCachePath(fileKey);
+
+		if (fs.existsSync(cachePath)) {
+			try {
+				return JSON.parse(fs.readFileSync(cachePath, 'utf-8'));
+			} catch (_) {}
+		}
+
+		try {
+			console.log('Fetching full Figma file structure...');
+			const response = await axios.get(`${FIGMA_API_URL}/files/${fileKey}`, {
+				headers: { 'X-Figma-Token': this.apiKey },
+			});
+			const document = response.data.document;
+			fs.writeFileSync(cachePath, JSON.stringify(document, null, 2));
+			return document;
+		} catch (error) {
+			if (axios.isAxiosError(error) && error.response?.status === 429) {
+				console.warn('Figma API Rate Limit Hit (429). Cannot fetch file structure.');
+			} else {
+				console.error('Error fetching Figma file:', error);
+			}
+			return null;
+		}
+	}
+
+	// ─── EXISTING METHODS (unchanged) ───────────────────────────────────────
+
+	async getFileNodes(fileKey: string, nodeIds: string[]): Promise<FigmaNode[]> {
 		const results: FigmaNode[] = [];
 		const missingIds: string[] = [];
 
 		for (const id of nodeIds) {
-			// 1. Check local persistent cache
 			const cachePath = this.getCachePath(fileKey, id);
 			if (fs.existsSync(cachePath)) {
 				try {
-					const data = JSON.parse(
-						fs.readFileSync(cachePath, 'utf-8'),
-					);
+					const data = JSON.parse(fs.readFileSync(cachePath, 'utf-8'));
 					results.push(data);
 					continue;
-				} catch (e) {}
+				} catch (_) {}
 			}
 
-			// 2. Check Static Mocks (Emergency Fallback for 429s)
 			if (STATIC_MOCKS[id]) {
 				console.log(`Using static mock for node ${id}`);
 				results.push(STATIC_MOCKS[id] as FigmaNode);
@@ -77,60 +168,37 @@ export class FigmaExtractor {
 			missingIds.push(id);
 		}
 
-		if (missingIds.length === 0) {
-			return results;
-		}
+		if (missingIds.length === 0) return results;
 
 		try {
-			console.log(
-				`Fetching ${missingIds.length} nodes from Figma API...`,
-			);
+			console.log(`Fetching ${missingIds.length} nodes from Figma API...`);
 			const response = await axios.get(
 				`${FIGMA_API_URL}/files/${fileKey}/nodes`,
 				{
-					params: {
-						ids: missingIds.join(','),
-					},
-					headers: {
-						'X-Figma-Token': this.apiKey,
-					},
+					params: { ids: missingIds.join(',') },
+					headers: { 'X-Figma-Token': this.apiKey },
 				},
 			);
 
-			const fetchedNodes = Object.values(response.data.nodes).map(
-				(n: any) => {
-					const node = n.document as FigmaNode;
-					// Attach parent frame info if available from the API response
-					// Note: Figma API doesn't directly give the parent frame in the 'nodes' endpoint
-					// without extra processing, but we can infer it or fetch the whole file.
-					const cachePath = this.getCachePath(fileKey, node.id);
-					fs.writeFileSync(cachePath, JSON.stringify(node, null, 2));
-					return node;
-				},
-			);
+			const fetchedNodes = Object.values(response.data.nodes).map((n: any) => {
+				const node = n.document as FigmaNode;
+				const cachePath = this.getCachePath(fileKey, node.id);
+				fs.writeFileSync(cachePath, JSON.stringify(node, null, 2));
+				return node;
+			});
 
 			return [...results, ...fetchedNodes];
 		} catch (error) {
 			if (axios.isAxiosError(error) && error.response?.status === 429) {
-				console.warn(
-					'Figma API Rate Limit Hit (429). Returning results from cache/mocks only.',
-				);
-				return results; // Return what we have
+				console.warn('Figma API Rate Limit Hit (429). Returning results from cache/mocks only.');
+				return results;
 			}
 			console.error('Error fetching Figma nodes:', error);
 			throw error;
 		}
 	}
 
-	/**
-	 * Finds the top-level FRAME node for a given nodeId.
-	 * This is essential for calculating the scale factor and relative coordinates.
-	 */
-	async getParentFrame(
-		fileKey: string,
-		nodeId: string,
-	): Promise<FigmaNode | null> {
-		// For the MediSearch project, we'll use mocks if the API fails or if we're in offline mode
+	async getParentFrame(fileKey: string, nodeId: string): Promise<FigmaNode | null> {
 		const mocks: Record<string, any> = {
 			'3:5': {
 				id: 'frame-login',
@@ -142,31 +210,16 @@ export class FigmaExtractor {
 				id: 'frame-home',
 				name: 'Home frame',
 				type: 'FRAME',
-				absoluteBoundingBox: {
-					x: 2076,
-					y: 200,
-					width: 1681,
-					height: 1024,
-				},
+				absoluteBoundingBox: { x: 2076, y: 200, width: 1681, height: 1024 },
 			},
 		};
 
-		if (mocks[nodeId]) {
-			return mocks[nodeId] as FigmaNode;
-		}
+		if (mocks[nodeId]) return mocks[nodeId] as FigmaNode;
 
 		try {
-			// Fetch the full file structure to find the parent
-			const response = await axios.get(
-				`${FIGMA_API_URL}/files/${fileKey}`,
-				{
-					headers: {
-						'X-Figma-Token': this.apiKey,
-					},
-				},
-			);
+			const file = await this.fetchFullFile(fileKey);
+			if (!file) return null;
 
-			const file = response.data.document;
 			let parentFrame: FigmaNode | null = null;
 
 			const findParentFrame = (node: any, targetId: string): boolean => {
@@ -194,20 +247,10 @@ export class FigmaExtractor {
 
 	async getImage(fileKey: string, nodeIds: string[]): Promise<string[]> {
 		try {
-			const response = await axios.get(
-				`${FIGMA_API_URL}/images/${fileKey}`,
-				{
-					params: {
-						ids: nodeIds.join(','),
-						format: 'png',
-						scale: 2,
-					},
-					headers: {
-						'X-Figma-Token': this.apiKey,
-					},
-				},
-			);
-
+			const response = await axios.get(`${FIGMA_API_URL}/images/${fileKey}`, {
+				params: { ids: nodeIds.join(','), format: 'png', scale: 2 },
+				headers: { 'X-Figma-Token': this.apiKey },
+			});
 			return Object.values(response.data.images) as string[];
 		} catch (error) {
 			console.error('Error fetching Figma images:', error);
