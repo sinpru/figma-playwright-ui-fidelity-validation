@@ -5,6 +5,7 @@
   "main": "index.js",
   "scripts": {
     "test": "node node_modules/playwright/cli.js test",
+    "figma:interactive": "ts-node -O '{\"module\": \"commonjs\", \"moduleResolution\": \"node\"}' src/figma/interactive.ts",
     "medisearch:install": "cd MediSearch-Project && npm install",
     "medisearch:build": "cd MediSearch-Project && npm run build:full",
     "medisearch:start": "cd MediSearch-Project/MediSearchServer && dotnet run"
