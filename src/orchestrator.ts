@@ -23,62 +23,67 @@ export class Orchestrator {
 	async run(page: Page, config: OrchestratorConfig) {
 		console.log(`Starting fidelity check for ${config.webUrl}...`);
 
-		// ── Resolve node name → ID if figmaNodeName is provided ──────────────
+		// Resolve node ID if name is provided
 		if (config.figmaNodeName && !config.figmaNodeId) {
-			console.log(`Looking up Figma node by name: "${config.figmaNodeName}"...`);
+			console.log(`Looking up Figma node: "${config.figmaNodeName}"...`);
 			const found = await this.figma.findNodeByName(
 				config.figmaFileKey,
 				config.figmaNodeName,
 			);
 			if (!found) {
 				throw new Error(
-					`No Figma node found with name "${config.figmaNodeName}". ` +
-					`Run "npx ts-node src/figma/find-node.ts" to browse available components.`,
+					`Figma node "${config.figmaNodeName}" not found.`,
 				);
 			}
-			console.log(`Resolved "${config.figmaNodeName}" → node ID: ${found.id}`);
+			console.log(`Resolved "${config.figmaNodeName}" to ID: ${found.id}`);
 			config.figmaNodeId = found.id;
 		}
 
 		if (!config.figmaNodeId) {
-			throw new Error('Either figmaNodeId or figmaNodeName must be provided.');
+			throw new Error('figmaNodeId or figmaNodeName is required.');
 		}
 
-		// 1. Fetch Design Data
+		// Fetch design data from Figma
 		const figmaNodes = await this.figma.getFileNodes(config.figmaFileKey, [
 			config.figmaNodeId,
 		]);
 		const figmaNode = figmaNodes[0];
 
 		if (!figmaNode) {
-			throw new Error(`Figma node ${config.figmaNodeId} not found`);
+			throw new Error(`Figma node ${config.figmaNodeId} not found.`);
 		}
 
-		console.log(`Fetched Figma Node: "${figmaNode.name}" (Type: ${figmaNode.type})`);
+		console.log(
+			`Fetched design: "${figmaNode.name}" (${figmaNode.type})`,
+		);
 
-		// Fetch Parent Frame for Scaling & Normalization
 		const parentFrame = await this.figma.getParentFrame(
 			config.figmaFileKey,
 			config.figmaNodeId,
 		);
 
-		const TARGET_VIEWPORT_WIDTH = 1681;
-		await page.setViewportSize({ width: TARGET_VIEWPORT_WIDTH, height: 1024 });
+		// Synchronize viewport width with design to ensure 1:1 scaling
+		const figmaWidthRaw = parentFrame?.absoluteBoundingBox.width ?? 1681;
+		const figmaWidth = Math.round(figmaWidthRaw);
+		const webViewportWidth = figmaWidth;
+
+		await page.setViewportSize({ width: webViewportWidth, height: 1024 });
 
 		const viewport = page.viewportSize();
-		const webViewportWidth = viewport ? viewport.width : TARGET_VIEWPORT_WIDTH;
-		const figmaWidth = parentFrame?.absoluteBoundingBox.width ?? webViewportWidth;
-		const scaleFactor = webViewportWidth / figmaWidth;
+		const actualWebViewportWidth = viewport
+			? viewport.width
+			: webViewportWidth;
+		const scaleFactor = actualWebViewportWidth / figmaWidth;
 
 		console.log(
-			`Scaling Factor Detected: ${scaleFactor.toFixed(2)}x (Web: ${webViewportWidth}px / Figma: ${figmaWidth}px)`,
+			`Viewport set to ${actualWebViewportWidth}px (Scale: ${scaleFactor.toFixed(2)}x)`,
 		);
 
-		// 2. Extract Runtime Data
+		// Crawl web page for element metrics
 		await page.goto(config.webUrl);
 		const webNode = await this.crawler.extractData(page, config.webSelector);
 
-		// 3. Perform Deterministic Diff
+		// Compare Figma design against web implementation
 		const diffs = this.diffEngine.compare(figmaNode, webNode, {
 			scaleFactor,
 			parentFrame: parentFrame || undefined,
@@ -91,13 +96,22 @@ export class Orchestrator {
 			return { status: 'PASS', diffs: [], scaleFactor };
 		}
 
-		// 4. AI Reasoning (if diffs exist)
-		console.warn(`Detected ${diffs.length} mismatches. Invoking AI Reasoning...`);
+		console.warn(`Detected ${diffs.length} mismatches. Running AI analysis...`);
 
-		const analysis = await this.ai.analyzeMismatches({ figmaNode, webNode, diffs });
+		const analysis = await this.ai.analyzeMismatches({
+			figmaNode,
+			webNode,
+			diffs,
+		});
 
-		// 5. Generate Readable Report
-		this.generateReport(config, figmaNode, webNode, diffs, analysis, scaleFactor);
+		this.generateReport(
+			config,
+			figmaNode,
+			webNode,
+			diffs,
+			analysis,
+			scaleFactor,
+		);
 
 		return { status: 'FAIL', diffs, analysis, scaleFactor };
 	}
@@ -156,6 +170,6 @@ ${aiSection}
 `;
 
 		fs.writeFileSync(reportPath, reportContent);
-		console.log(`\n📄 Human-readable report generated at: ${reportPath}`);
+		console.log(`Report generated: ${reportPath}`);
 	}
 }
